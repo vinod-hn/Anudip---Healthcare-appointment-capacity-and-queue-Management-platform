@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Healthcare+ | Frontend Demo</title>
+    <title>Healthcare+ | Appointment &amp; Queue Platform</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
     <link rel="stylesheet" href="css/global.css" />
     <link rel="stylesheet" href="css/components.css" />
     <link rel="stylesheet" href="css/responsive.css" />
@@ -12,32 +13,117 @@
     <header class="patient-navbar">
       <a
         class="brand"
-        href="pages/patient/home.html"
+        href="index.html"
         aria-label="Healthcare+ home"
-        >Healthcare<span>+</span></a
+        ><span class="brand-mark" aria-hidden="true">+</span>Healthcare<span>+</span></a
       >
       <nav aria-label="Primary navigation">
         <a href="pages/patient/home.html">Find a doctor</a>
         <a href="pages/patient/confirmation.html">My booking</a>
-        <a href="pages/admin/dashboard.html">Staff demo</a>
+        <a href="pages/reception/check-in.html">Reception desk</a>
+        <a href="pages/admin/dashboard.html">Admin dashboard</a>
       </nav>
     </header>
+
     <main class="page-container">
-      <section class="hero card">
-        <p class="eyebrow">Healthcare appointment demo</p>
+      <section class="hero-landing card">
+        <p class="eyebrow">Appointment capacity &amp; queue platform</p>
         <h1>Care that fits your schedule.</h1>
-        <p>
-          Explore the shared Sprint 1 prototype for booking, capacity and queue
-          management.
+        <p class="hero-lead">
+          A full-stack clinic workflow connecting online patient booking,
+          reception check-in and walk-in management, live FIFO consultation
+          queues, and administrative capacity oversight.
         </p>
-        <a class="btn btn-primary" href="pages/patient/home.html"
-          >Find a doctor</a
-        >
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="pages/patient/home.html"
+            >Book an appointment</a
+          >
+          <a class="btn btn-secondary" href="pages/admin/dashboard.html"
+            >Open staff workspace</a
+          >
+          <a class="btn btn-secondary" href="pages/patient/confirmation.html"
+            >Look up booking</a
+          >
+        </div>
+
+        <div class="landing-stats" aria-label="Live clinic snapshot">
+          <div class="stat-pill">
+            <span>Active doctors</span>
+            <strong data-stat-doctors>—</strong>
+          </div>
+          <div class="stat-pill">
+            <span>Open slots remaining today</span>
+            <strong data-stat-slots>—</strong>
+          </div>
+          <div class="stat-pill">
+            <span>Active appointments</span>
+            <strong data-stat-appointments>—</strong>
+          </div>
+        </div>
       </section>
+
+      <section class="card-grid" aria-label="Platform workspaces">
+        <article class="card portal-card">
+          <p class="eyebrow">Patient portal</p>
+          <h2>Book &amp; manage visits</h2>
+          <p>
+            Search doctors by specialty, inspect real-time slot availability
+            for the next 14 days, book appointments, and look up booking IDs.
+          </p>
+          <div class="portal-links">
+            <a class="btn btn-primary" href="pages/patient/home.html"
+              >Find a doctor</a
+            >
+            <a class="btn btn-secondary" href="pages/patient/confirmation.html"
+              >My booking</a
+            >
+          </div>
+        </article>
+
+        <article class="card portal-card">
+          <p class="eyebrow">Reception desk</p>
+          <h2>Check-in &amp; live queue</h2>
+          <p>
+            Check in confirmed patients with sequential tokens, register
+            walk-ins, block or unblock schedule slots, and run the FIFO queue.
+          </p>
+          <div class="portal-links">
+            <a class="btn btn-primary" href="pages/reception/check-in.html"
+              >Patient check-in</a
+            >
+            <a class="btn btn-secondary" href="pages/reception/queue.html"
+              >Live queue</a
+            >
+          </div>
+        </article>
+
+        <article class="card portal-card">
+          <p class="eyebrow">Admin operations</p>
+          <h2>Capacity &amp; directory</h2>
+          <p>
+            Track clinic KPIs and department utilization, reschedule or cancel
+            appointments, manage doctor profiles, and reset demo seed data.
+          </p>
+          <div class="portal-links">
+            <a class="btn btn-primary" href="pages/admin/dashboard.html"
+              >Admin dashboard</a
+            >
+            <a class="btn btn-secondary" href="pages/admin/doctors.html"
+              >Manage doctors</a
+            >
+          </div>
+        </article>
+      </section>
+
+      <footer class="site-footer">
+        <span>Healthcare+ Demo &middot; Fictional clinic data only</span>
+        <span>Clinic hours: Mon&ndash;Sat &middot; 09:00&ndash;13:00 &amp; 14:00&ndash;17:00</span>
+      </footer>
     </main>
-    <script src="js/mock-data.js" defer></script>
+
     <script src="js/shared-state.js" defer></script>
     <script src="js/utils.js" defer></script>
     <script src="js/main.js" defer></script>
+    <script src="js/landing.js" defer></script>
   </body>
 </html>

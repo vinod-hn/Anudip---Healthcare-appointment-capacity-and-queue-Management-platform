@@ -9,13 +9,17 @@
     skip.textContent = "Skip to main content";
     document.body.insertBefore(skip, document.body.firstChild);
   }
+
   var page = document.body.dataset.page || "";
+  var brandMark =
+    '<span class="brand-mark" aria-hidden="true">+</span>';
+
   var root = document.querySelector("[data-site-header]");
   if (root) {
     var patientLinks = [
       ["patient-home", "Find a doctor", "home.html"],
       ["patient-confirmation", "My booking", "confirmation.html"],
-      ["staff", "Staff demo", "../admin/dashboard.html"],
+      ["staff", "Staff workspace", "../admin/dashboard.html"],
     ];
     var patientNav = patientLinks
       .map(function (item) {
@@ -31,10 +35,14 @@
       })
       .join("");
     root.outerHTML =
-      '<header class="patient-navbar"><a class="brand" href="../../index.html">Healthcare<span>+</span></a><nav aria-label="Patient navigation">' +
+      '<header class="patient-navbar"><a class="brand" href="../../index.html">' +
+      brandMark +
+      "Healthcare<span>+</span></a>" +
+      '<nav aria-label="Patient navigation">' +
       patientNav +
       "</nav></header>";
   }
+
   var layout = document.querySelector("[data-staff-layout]");
   if (layout) {
     var receptionPage =
@@ -63,8 +71,17 @@
       })
       .join("");
     layout.outerHTML =
-      '<aside class="staff-sidebar"><a class="brand" href="../../index.html">Healthcare<span>+</span></a><p>Staff workspace</p><nav aria-label="Staff navigation">' +
+      '<aside class="staff-sidebar">' +
+      '<a class="brand" href="../../index.html">' +
+      brandMark +
+      "Healthcare<span>+</span></a>" +
+      '<p class="sidebar-subtitle">Clinic operations</p>' +
+      '<nav aria-label="Staff navigation">' +
       nav +
-      "</nav></aside>";
+      "</nav>" +
+      '<div class="sidebar-footer">' +
+      '<a class="sidebar-portal-link" href="../patient/home.html">Patient portal &rarr;</a>' +
+      "</div>" +
+      "</aside>";
   }
 })();

@@ -16,15 +16,11 @@
   }
 
   function today() {
-    var d = new Date();
-
-    return d.getFullYear() + "-" +
-      String(d.getMonth() + 1).padStart(2, "0") + "-" +
-      String(d.getDate()).padStart(2, "0");
+    return utils.todayIso();
   }
 
   function doctorName(id) {
-    var doctor = state.getDoctor(id);
+    var doctor = state.getDoctor(id) || utils.getDoctor(id);
     return doctor ? doctor.name : "Unknown doctor";
   }
 
@@ -37,17 +33,22 @@
 
   function fillDoctors(select) {
     if (!select) return;
+    var previous = select.value;
+    var active = state.data.doctors.filter(function (doctor) {
+      return doctor.status !== "inactive";
+    });
 
-    select.innerHTML = state.data.doctors
-      .filter(function (doctor) {
-        return doctor.status !== "inactive";
-      })
+    select.innerHTML = active
       .map(function (doctor) {
         return '<option value="' + safe(doctor.id) + '">' +
-          safe(doctor.name) + " — " +
+          safe(doctor.name) + " \u2014 " +
           safe(doctor.department) + "</option>";
       })
       .join("");
+
+    if (previous && active.some(function (d) { return d.id === previous; })) {
+      select.value = previous;
+    }
   }
 
   function statusBadge(status) {
@@ -55,6 +56,12 @@
       safe(status) + '">' +
       safe(utils.statusLabel(status)) +
       "</span>";
+  }
+
+  function hasSlotsLoaded(doctorId, date) {
+    return state.data.slots.some(function (slot) {
+      return slot.doctorId === doctorId && slot.date === date;
+    });
   }
 
 
@@ -71,9 +78,7 @@
     fillDoctors(doctor);
     date.value = today();
 
-    function render() {
-      state.ensureSlots(doctor.value, date.value);
-
+    function renderSlots() {
       var slots = state.data.slots.filter(function (slot) {
         return slot.doctorId === doctor.value &&
           slot.date === date.value;
@@ -98,7 +103,9 @@
       info.forEach(function (slot) {
         total += slot.capacity;
         booked += slot.booked;
-        available += slot.available;
+        if (!slot.blocked && !slot.past) {
+          available += slot.available;
+        }
       });
 
       if ($("[data-capacity-total]")) {
@@ -119,7 +126,8 @@
       }
 
       if ($("[data-schedule-date-label]")) {
-        $("[data-schedule-date-label]").textContent = date.value;
+        $("[data-schedule-date-label]").textContent =
+          utils.formatDate(date.value);
       }
 
       if (info.length === 0) {
@@ -133,7 +141,7 @@
 
       grid.innerHTML = info.map(function (slot) {
         var label = slot.status === "available"
-          ? "Available"
+          ? (slot.past ? "Elapsed" : "Available")
           : slot.status === "full"
           ? "Fully booked"
           : slot.status === "blocked"
@@ -144,15 +152,15 @@
           slot.status === "unavailable";
 
         return '<article class="slot-card slot-' +
-          safe(slot.status) + '">' +
+          safe(slot.past && slot.status === "available" ? "past" : slot.status) + '">' +
 
           '<div class="slot-top">' +
           "<strong>" + safe(slot.time) + "</strong>" +
           '<span class="slot-state">' + label + "</span>" +
           "</div>" +
 
-          "<p>" + slot.booked + " booked · " +
-          slot.available + " available · Capacity " +
+          "<p>" + slot.booked + " booked \u00b7 " +
+          slot.available + " available \u00b7 Capacity " +
           slot.capacity + "</p>" +
 
           '<button class="btn ' +
@@ -165,10 +173,22 @@
       }).join("");
     }
 
-    doctor.addEventListener("change", render);
-    date.addEventListener("change", render);
+    function loadAndRender() {
+      if (!doctor.value || !date.value) {
+        renderSlots();
+        return;
+      }
+      state.ensureSlots(doctor.value, date.value)
+        .then(renderSlots)
+        .catch(function (error) {
+          showMessage(msg, error.message, "error");
+        });
+    }
 
-    grid.addEventListener("click", function (event) {
+    doctor.addEventListener("change", loadAndRender);
+    date.addEventListener("change", loadAndRender);
+
+    grid.addEventListener("click", async function (event) {
       var button = event.target.closest("[data-slot]");
 
       if (!button) return;
@@ -180,23 +200,34 @@
           button.dataset.slot
         );
 
-        state.setBlocked(
+        await state.setBlocked(
           doctor.value,
           date.value,
           button.dataset.slot,
           !info.blocked
         );
 
-        showMessage(msg, "Slot updated.", "success");
-        render();
+        showMessage(
+          msg,
+          info.blocked ? "Slot unblocked." : "Slot blocked.",
+          "success"
+        );
+        renderSlots();
 
       } catch (error) {
         showMessage(msg, error.message, "error");
       }
     });
 
-    state.subscribe(render);
-    render();
+    state.subscribe(function () {
+      fillDoctors(doctor);
+      if (doctor.value && date.value && !hasSlotsLoaded(doctor.value, date.value)) {
+        loadAndRender();
+      } else {
+        renderSlots();
+      }
+    });
+    loadAndRender();
   }
 
 
@@ -214,7 +245,7 @@
 
     var selectedId = "";
 
-    function showDetails(a) {
+    function showDetails(a, shouldFocus) {
       if (!details) return;
 
       selectedId = a.id;
@@ -231,13 +262,13 @@
         safe(doctorName(a.doctorId)) + "</p>" +
 
         "<p><b>Date and time</b><br>" +
-        safe(a.date) + " " + safe(a.time) + "</p>" +
+        safe(utils.formatDate(a.date)) + " " + safe(a.time) + "</p>" +
 
         "<p><b>Status</b><br>" +
         statusBadge(a.status) + "</p>" +
 
         "<p><b>Token</b><br>" +
-        safe(a.token || "Token unavailable") + "</p>" +
+        safe(a.token || "Assigned on check-in") + "</p>" +
 
         "</div>" +
 
@@ -245,7 +276,10 @@
         safe(a.id) + '"' +
         (a.status !== "confirmed" ? " disabled" : "") +
         ">Check in patient</button>";
-      details.focus();
+
+      if (shouldFocus) {
+        details.focus();
+      }
     }
 
     function render() {
@@ -260,12 +294,12 @@
 
       table.innerHTML = appointments.map(function (a) {
         return "<tr>" +
-          "<td>" + safe(a.id) + "</td>" +
+          "<td><strong>" + safe(a.id) + "</strong></td>" +
           "<td>" + safe(a.patientName) + "</td>" +
           "<td>" + safe(a.phone) + "</td>" +
           "<td>" + safe(doctorName(a.doctorId)) + "</td>" +
-          "<td>" + safe(a.date) + "<br>" +
-          safe(a.time) + "</td>" +
+          "<td>" + safe(utils.formatDate(a.date)) + "<br>" +
+          '<span class="muted">' + safe(a.time) + "</span></td>" +
           "<td>" + statusBadge(a.status) + "</td>" +
 
           '<td><button class="btn btn-primary" data-view="' +
@@ -284,11 +318,12 @@
 
       if (selectedId) {
         var selected = state.data.appointments.find(function (a) {
-          return a.id === selectedId && a.status === "confirmed";
+          return a.id === selectedId &&
+            (a.status === "confirmed" || a.status === "waiting");
         });
 
         if (selected) {
-          showDetails(selected);
+          showDetails(selected, false);
         } else if (details) {
           selectedId = "";
           details.hidden = true;
@@ -306,17 +341,17 @@
         return a.id === button.dataset.view;
       });
 
-      if (appointment) showDetails(appointment);
+      if (appointment) showDetails(appointment, true);
     });
 
     if (details) {
-      details.addEventListener("click", function (event) {
+      details.addEventListener("click", async function (event) {
         var button = event.target.closest("[data-checkin]");
 
         if (!button) return;
 
         try {
-          var appointment = state.checkIn(button.dataset.checkin);
+          var appointment = await state.checkIn(button.dataset.checkin);
 
           showMessage(
             msg,
@@ -325,7 +360,7 @@
             "success"
           );
 
-          showDetails(appointment);
+          showDetails(appointment, true);
           render();
 
         } catch (error) {
@@ -345,11 +380,11 @@
       var time = form.querySelector('[name="time"]');
 
       fillDoctors(doctor);
+      date.min = today();
       date.value = today();
 
-      function updateSlots() {
-        state.ensureSlots(doctor.value, date.value);
-
+      function renderSlots() {
+        var previousTime = time.value;
         var slots = state.data.slots.filter(function (slot) {
           return slot.doctorId === doctor.value &&
             slot.date === date.value;
@@ -359,56 +394,97 @@
           return a.time.localeCompare(b.time);
         });
 
-        time.innerHTML = slots.map(function (slot) {
+        var optionsHtml = slots.map(function (slot) {
           var info = state.slotInfo(
             doctor.value,
             date.value,
             slot.time
           );
+          var bookable = info.status === "available" && !info.past;
+          var statusText = info.past ? "elapsed" : info.status;
 
           return '<option value="' + safe(slot.time) + '"' +
-            (info.status !== "available" ? " disabled" : "") +
-            ">" + safe(slot.time) + " — " +
-            info.status + "</option>";
+            (!bookable ? " disabled" : "") +
+            ">" + safe(slot.time) + " \u2014 " +
+            statusText + "</option>";
         }).join("");
 
         if (!slots.length) {
           time.innerHTML =
-            '<option value="">No slots available</option>';
+            '<option value="">No slots available (clinic closed)</option>';
+          return;
         }
+
+        time.innerHTML = optionsHtml;
+
+        var matchingOption = Array.from(time.options).find(function (opt) {
+          return opt.value === previousTime && !opt.disabled;
+        });
+        if (matchingOption) {
+          time.value = previousTime;
+        } else {
+          var firstOpen = Array.from(time.options).find(function (opt) {
+            return !opt.disabled;
+          });
+          if (firstOpen) {
+            time.value = firstOpen.value;
+          } else {
+            time.insertAdjacentHTML(
+              "afterbegin",
+              '<option value="" selected disabled>No open slots remaining</option>'
+            );
+          }
+        }
+      }
+
+      function updateSlots() {
+        if (!doctor.value || !date.value) {
+          renderSlots();
+          return;
+        }
+        state.ensureSlots(doctor.value, date.value)
+          .then(renderSlots)
+          .catch(function (error) {
+            showMessage(msg, error.message, "error");
+          });
       }
 
       doctor.addEventListener("change", updateSlots);
       date.addEventListener("change", updateSlots);
 
-      state.subscribe(updateSlots);
+      state.subscribe(function () {
+        fillDoctors(doctor);
+        renderSlots();
+      });
       updateSlots();
 
-      form.addEventListener("submit", function (event) {
+      form.addEventListener("submit", async function (event) {
         event.preventDefault();
 
         var values = new FormData(form);
+        var chosenDoctor = values.get("doctorId");
+        var chosenDate = values.get("date");
 
         try {
-          var appointment = state.registerWalkIn({
+          var appointment = await state.registerWalkIn({
             patientName: values.get("patientName"),
             phone: values.get("phone"),
-            doctorId: values.get("doctorId"),
-            date: values.get("date"),
+            doctorId: chosenDoctor,
+            date: chosenDate,
             time: values.get("time")
           });
 
           showMessage(
             msg,
-            "Walk-in appointment created. Token number: " +
-            appointment.token +
-            ". Check in the patient when they arrive.",
+            "Walk-in appointment " + appointment.id +
+            " created. Check in the patient when they arrive to assign a queue token.",
             "success"
           );
 
           form.reset();
-          date.value = today();
           fillDoctors(doctor);
+          if (chosenDoctor) doctor.value = chosenDoctor;
+          date.value = chosenDate || today();
           updateSlots();
           render();
 
@@ -468,6 +544,9 @@
 
       list.sort(function (a, b) {
         return a.time.localeCompare(b.time) ||
+          String(a.checkedInAt || a.createdAt || "").localeCompare(
+            String(b.checkedInAt || b.createdAt || "")
+          ) ||
           String(a.token || "").localeCompare(String(b.token || ""));
       });
 
@@ -494,30 +573,30 @@
       if (element) {
         element.textContent = serving
           ? serving.patientName
-          : called ? called.patientName : "—";
+          : called ? called.patientName : "\u2014";
       }
 
       element = $("[data-now-token]");
 
       if (element) {
         element.textContent = serving
-          ? "Token: " + (serving.token || "—")
+          ? "Token: " + (serving.token || "\u2014")
           : called
-          ? "Token: " + (called.token || "—")
+          ? "Token: " + (called.token || "\u2014")
           : "No patient called";
       }
 
       element = $("[data-next-patient]");
 
       if (element) {
-        element.textContent = next ? next.patientName : "—";
+        element.textContent = next ? next.patientName : "\u2014";
       }
 
       element = $("[data-next-token]");
 
       if (element) {
         element.textContent = next
-          ? "Token: " + (next.token || "—")
+          ? "Token: " + (next.token || "\u2014")
           : "No waiting patient";
       }
 
@@ -532,7 +611,7 @@
       // Show the token in the first column.
 
       table.innerHTML = list.map(function (a) {
-        var token = a.token || "Token unavailable";
+        var token = a.token || "Not assigned";
 
         var actions = "";
 
@@ -561,12 +640,14 @@
             safe(a.id) + '" aria-label="Complete consultation for ' + safe(a.patientName) + '">Complete consultation</button>';
 
         } else {
-          actions = "<span>Check in first</span>";
+          actions =
+            '<button class="btn btn-secondary" data-checkin-id="' +
+            safe(a.id) + '" aria-label="Check in ' + safe(a.patientName) + '">Check in</button>';
         }
 
         return "<tr>" +
 
-          '<td><strong>' + safe(token) + "</strong></td>" +
+          "<td><strong>" + safe(token) + "</strong></td>" +
           "<td>" + safe(a.patientName) + "</td>" +
           "<td>" + safe(a.id) + "</td>" +
           "<td>" + safe(a.time) + "</td>" +
@@ -596,7 +677,23 @@
 
     // Handle queue buttons.
 
-    table.addEventListener("click", function (event) {
+    table.addEventListener("click", async function (event) {
+      var checkInBtn = event.target.closest("[data-checkin-id]");
+      if (checkInBtn) {
+        try {
+          var checked = await state.checkIn(checkInBtn.dataset.checkinId);
+          showMessage(
+            msg,
+            "Checked in " + checked.patientName + ". Token: " + checked.token,
+            "success"
+          );
+          render();
+        } catch (error) {
+          showMessage(msg, error.message, "error");
+        }
+        return;
+      }
+
       var button = event.target.closest("[data-action]");
 
       if (!button) return;
@@ -606,11 +703,11 @@
         var action = button.dataset.action;
 
         if (action === "waiting") {
-          state.updateAppointment(id, {
+          await state.updateAppointment(id, {
             status: "waiting"
           });
         } else {
-          state.changeStatus(id, action);
+          await state.changeStatus(id, action);
         }
 
         showMessage(msg, "Queue updated.", "success");
@@ -621,15 +718,21 @@
       }
     });
 
-    state.subscribe(render);
+    state.subscribe(function () {
+      fillDoctors(doctor);
+      render();
+    });
     render();
   }
 
 
   // START THE CURRENT PAGE
 
-  if (page === "schedules") initSchedule();
-  if (page === "check-in") initCheckin();
-  if (page === "queue") initQueue();
+  state.ready.then(function () {
+    if (!state.available) return;
+    if (page === "schedules") initSchedule();
+    if (page === "check-in") initCheckin();
+    if (page === "queue") initQueue();
+  });
 
 })();

@@ -4,8 +4,12 @@
 .page-heading {
   align-items: flex-start;
   display: flex;
+  gap: 16px;
   justify-content: space-between;
   margin-bottom: 24px;
+}
+.page-heading p {
+  margin: 4px 0 0;
 }
 .kpi-grid {
   display: grid;
@@ -19,6 +23,8 @@
 }
 .kpi-card span {
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 .kpi-card strong {
   color: var(--navy);
@@ -28,6 +34,9 @@
   display: grid;
   gap: 24px;
   grid-template-columns: 1fr 1fr;
+}
+.admin-grid h2 {
+  margin: 0 0 8px;
 }
 .summary-list,
 .capacity-list {
@@ -40,6 +49,14 @@
   display: flex;
   justify-content: space-between;
 }
+.summary-row {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.summary-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
 .capacity-bar {
   background: #e2e8f0;
   border-radius: 999px;
@@ -51,6 +68,7 @@
   background: var(--teal);
   display: block;
   height: 100%;
+  transition: width 240ms ease;
 }
 .toolbar {
   display: grid;
@@ -58,8 +76,12 @@
   grid-template-columns: 2fr 1fr 1fr;
   margin-bottom: 20px;
 }
+.single-toolbar {
+  grid-template-columns: minmax(240px, 420px);
+}
 label {
   display: grid;
+  font-size: 13px;
   gap: 6px;
   font-weight: 700;
 }
@@ -76,19 +98,42 @@ td {
   vertical-align: middle;
 }
 th {
+  background: #f8fafc;
   color: var(--muted);
   font-size: 12px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+tbody tr:hover {
+  background: #f8fbfc;
+}
+tbody tr:last-child td {
+  border-bottom: 0;
 }
 .table-scroll {
   overflow-x: auto;
+}
+.action-cell {
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }
 .table-action {
   background: transparent;
   border: 0;
   color: var(--primary);
   font-weight: 700;
-  padding: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.table-action:hover {
+  background: #eff6ff;
+}
+.table-action-danger {
+  color: var(--danger);
+}
+.table-action-danger:hover {
+  background: #fef2f2;
 }
 dialog {
   border: 0;
@@ -107,22 +152,43 @@ dialog::backdrop {
   padding: 24px;
   position: relative;
 }
+.dialog-card h2 {
+  margin: 0 28px 0 0;
+}
 .dialog-close {
   background: transparent;
   border: 0;
+  border-radius: 6px;
+  color: var(--muted);
   font-size: 26px;
+  line-height: 1;
+  padding: 4px 8px;
   position: absolute;
-  right: 16px;
+  right: 14px;
   top: 12px;
+}
+.dialog-close:hover {
+  background: #f1f5f9;
+  color: var(--navy);
+}
+.reschedule-form {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px;
+}
+.reschedule-form .btn {
+  grid-column: 1 / -1;
 }
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
-  margin-top: 8px;
-}
-.muted {
-  color: var(--muted);
+  margin-top: 4px;
 }
 @media (max-width: 850px) {
   .kpi-grid,
@@ -135,7 +201,8 @@ dialog::backdrop {
     flex-direction: column;
     gap: 16px;
   }
-  .toolbar {
+  .toolbar,
+  .reschedule-form {
     grid-template-columns: 1fr;
   }
   .kpi-grid,
