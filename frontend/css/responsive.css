@@ -3,11 +3,13 @@
   .staff-content {
     padding: 16px;
   }
-  .hero {
+  .hero,
+  .hero-landing {
     margin-top: 16px;
     padding: 28px 20px;
   }
-  .card-grid {
+  .card-grid,
+  .landing-stats {
     grid-template-columns: 1fr;
   }
   .patient-navbar {
@@ -28,6 +30,9 @@
     display: flex;
     flex-wrap: wrap;
     margin-top: 16px;
+  }
+  .sidebar-footer {
+    margin-top: 14px;
   }
   .staff-content {
     margin-left: 0;

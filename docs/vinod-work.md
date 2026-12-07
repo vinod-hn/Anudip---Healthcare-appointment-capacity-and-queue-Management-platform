@@ -1,4 +1,8 @@
-# Vinod implementation record
+# Vinod implementation record (historical)
+
+This records the original frontend-only admin implementation. The current app
+uses the Express/SQLite API documented in the root README; browser-local
+storage references below describe the earlier prototype.
 
 ## Branch
 

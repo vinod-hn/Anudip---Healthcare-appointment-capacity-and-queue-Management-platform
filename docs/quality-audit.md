@@ -1,51 +1,44 @@
-# Frontend quality audit
+# Full-stack quality audit
 
 ## Scope
 
-This audit covers all 11 HTML pages, shared JavaScript, admin, patient, reception, responsive CSS, navigation, browser state, and the complete demo workflow. The project remains a frontend-only prototype with fictional data, browser-local persistence, and no backend.
+The audit covers all 11 HTML pages (landing, 4 patient screens, 3 reception
+screens, 3 admin screens), shared JavaScript, stylesheets, the Express API,
+SQLite persistence, and mobile responsiveness.
 
-## Baseline findings
+## Baseline & subsequent findings
 
-- The repository has no package manifest, build tool, lint configuration, or automated test framework.
-- JavaScript syntax and local HTML references were clean before the audit.
-- Admin capacity used a removed `slot.booked` property and displayed `NaN`.
-- Confirmed appointments received queue tokens during state initialization instead of at reception check-in.
-- Patient availability only used seed slots from a past date, so a fresh install could not book a future appointment.
-- Admin rescheduling bypassed schedule, date, capacity, blocked-slot, and duplicate-booking rules.
+- The original prototype lacked a package manifest, backend persistence, or automated tests.
+- Admin capacity initially used a removed `slot.booked` property and displayed `NaN`.
+- Confirmed appointments originally received queue tokens during initialization instead of at check-in.
 - Calendar validation accepted normalized invalid dates such as February 31.
-- Several accessibility improvements were needed for contrast, focus visibility, dialogs, tables, skip navigation, and dynamic content.
+- `HealthcareState` did not expose `statuses`, causing `admin/appointments.html` to throw a `TypeError` on startup.
+- `admin.js` contained a malformed CSS selector (`[data-close-doctor`) that prevented `admin/doctors.html` from initializing.
+- `patient.js` fired 14 `/api/slots` requests per doctor synchronously inside `render()` and used UTC dates instead of local dates.
+- Today's elapsed time slots remained selectable on patient booking and reception walk-in screens, causing avoidable server 400 errors.
+- `reception.js` background polling re-focused the check-in detail panel and reset the walk-in time selector every 10 seconds.
+- Navigating to **My booking** (`confirmation.html`) without `?id=` displayed an error instead of a booking lookup screen.
+- Missing `favicon.ico` caused 404 console noise on browser page loads.
 
 ## Changes implemented
 
-- Capacity is now calculated through `HealthcareState.slotInfo()` and exposes a semantic progress bar.
-- Tokens stay `null` while an appointment is confirmed and are assigned only by `checkIn()`.
-- Patient home and doctor details generate future demo availability and exclude past slots.
-- Booking pages ensure the selected future slot exists before rendering the form.
-- Added validated `rescheduleAppointment()` business logic and connected the admin reschedule action to it.
-- Date validation now round-trips year, month, and day to reject impossible dates.
-- Added darker accessible teal/success colors and a high-contrast focus outline.
-- Added skip-to-content navigation on every page.
-- Added dialog accessible names, table column scopes, progress semantics, live queue updates, check-in detail focus, and walk-in form label associations.
-- Added accessible action names for doctor status controls.
+- Added Express 5 + SQLite (`better-sqlite3`) backend with `IMMEDIATE` transactions for capacity, duplicate-booking, schedule, and FIFO queue-order enforcement; wrapped upcoming slot generation in a transaction.
+- Exposed `HealthcareState.statuses`, added local date/time helpers (`todayIso`, `isSlotPast`), and aligned `canBook()` with backend rules.
+- Fixed `admin.js` selector syntax, added missing null guards, replaced `window.alert` error popups with inline banners and dialog error messages, and upgraded appointment rescheduling to populate valid open slots dynamically.
+- Upgraded `doctors.html` to align duration bounds (`10–180` min) with backend validation and support custom departments via `<datalist>`.
+- Fixed `patient.js` to use local dates, eliminated redundant slot polling in `nextOpenSlot()`, disabled elapsed slots on today's schedule, and added an interactive **Find your appointment** lookup + print/cancel actions on `confirmation.html`.
+- Fixed `reception.js` to stop focus stealing and slot-dropdown resets during 10-second background refreshes, disable elapsed walk-in slots, and allow direct check-in from the live queue.
+- Upgraded `frontend/index.html` into a role-based portal landing page with live clinic stats and added `frontend/assets/icons/favicon.svg` (plus `/favicon.ico` Express route).
 
 ## Executed validation
 
-- `node --check` passed for all 7 JavaScript files.
-- HTML/local-reference validation passed for all 11 HTML pages.
-- `git diff --check` passed.
-- Browser dashboard regression passed: capacity displayed numeric values (`3 / 30`, `0 / 1`) instead of `NaN`.
-- Browser patient regression passed: future availability rendered for 29 October 2026 and later.
-- Browser booking regression passed: empty form validation appeared, valid booking created `APT1004`, and confirmation displayed.
-- Browser state regression passed: confirmed appointments persisted with `token: null`.
-- Browser check-in regression passed: one token (`T001`) was assigned and status changed to `waiting`.
-- Browser focus regression passed: check-in details received focus after selecting View.
-- Browser reschedule regression passed for a valid future slot and rejected an invalid calendar date.
-- Browser snapshots confirmed skip navigation, progressbar semantics, labelled dialogs, table scopes, and labelled walk-in controls.
-- Mobile viewport validation was previously completed at 390px; no new layout-breaking changes were made.
+- `node --check` passed for all JavaScript files.
+- `npm test` (`node --test`) passed: all API integration tests, SQLite persistence checks, and concurrent race tests pass.
+- End-to-end browser verification across all 11 HTML pages confirmed zero console errors, zero 404 requests, working flows, and clean desktop + mobile layouts.
 
 ## Remaining limitations
 
-- There is no backend, authentication, database, server-side validation, real-time synchronization, or production persistence.
-- There is no committed unit/E2E test runner because this is intentionally a no-build vanilla prototype. Browser checks above were executed manually through the local server.
-- LocalStorage is browser-profile-specific and must not be treated as shared or clinical data.
-- The project is suitable for a frontend demonstration/staging review, not production clinical use.
+- The demo has no authentication/authorization or audit trail. The server binds to `127.0.0.1` by default; do not expose it or enter real patient data.
+- SQLite persistence is local to `data/healthcare.sqlite`.
+- Cross-browser updates use 10-second periodic polling rather than WebSockets/SSE.
+- GitHub Pages serves only static files and cannot host Express or SQLite.
