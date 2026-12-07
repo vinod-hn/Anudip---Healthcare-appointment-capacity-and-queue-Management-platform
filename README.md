@@ -142,10 +142,19 @@ All endpoints live under `/api` and return JSON errors in `{ "error": "..." }` f
 
 ---
 
-## GitHub Pages vs. Full-Stack Deployment
+## Hosting & Deployment
 
-- **GitHub Pages (`.github/workflows/deploy-pages.yml`)** publishes only static files from `./frontend` and cannot run Express or SQLite. A static Pages preview will display the unavailability banner because `/api` is not hosted there.
-- **Full-stack usage** requires running `npm start` locally or deploying the Node.js server (`server.js`) with persistent storage, proper authentication/authorization, HTTPS, and security/privacy controls before handling any real data.
+### Free Full-Stack Hosting (Render — Recommended, No Credit Card)
+This repository includes a [`render.yaml`](render.yaml) Blueprint and cloud-ready host binding in [`server.js`](server.js) (`0.0.0.0` when `PORT` is provided, `/api/health` health check, automatic SQLite seed on startup):
+
+1. Sign in at [render.com](https://render.com) with your GitHub account.
+2. Click **New +** &rarr; **Blueprint** (or **Web Service**) and select this repository (`main` branch).
+3. Render automatically reads `render.yaml` (`npm install`, `npm start`, Node `22.13.0`, `/api/health`) and deploys the full Express + SQLite + frontend app on a free `https://*.onrender.com` URL.
+
+> Note: On free-tier ephemeral instances, the SQLite database automatically re-initializes with the fictional seed data after a spin-down or redeploy.
+
+### GitHub Pages (Static Frontend Only)
+GitHub Pages publishes only static files and cannot run Express or SQLite. A Pages deployment will therefore show the backend-unavailable notice. Use Render or another Node.js host for the live full-stack application, and add authentication and privacy/security controls before any real data is used.
 
 ---
 
